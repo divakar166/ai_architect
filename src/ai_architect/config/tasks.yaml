@@ -1,0 +1,57 @@
+analyze_requirements:
+  description: >
+    Analyze the user's product idea and their answers to clarifying questions.
+
+    Product idea: "{product_idea}"
+
+    Clarification Q&A:
+    {clarification_context}
+
+    Use the answers above to ground your analysis. If the user specified a
+    tech preference, reflect it. If they said "small team, 6-month runway",
+    scope accordingly.
+
+    Identify:
+    - Target users (be specific based on answers)
+    - Core features (MVP only)
+    - Optional features (post-MVP)
+    - Scalability concerns (calibrated to stated scale)
+    - Monetization assumptions
+    - Possible technical challenges
+    - Recommended MVP scope
+
+  expected_output: >
+    A detailed markdown document containing:
+    - Product Summary
+    - User Types
+    - Core Features
+    - Optional Features
+    - Technical Challenges
+    - Scalability Concerns
+    - Recommended MVP Scope
+
+  output_file: "{output_dir}/requirements/requirements.md"
+  agent: requirements_analyst
+
+design_backend:
+  description: >
+    Design the backend architecture based on the requirements document
+    produced by the requirements analyst.
+
+    Include:
+    - Backend framework and language choice (justify against stated constraints)
+    - API architecture (REST / GraphQL / gRPC)
+    - Database choice (primary + any secondary stores)
+    - Authentication strategy
+    - Caching strategy
+    - Scalability considerations (match to stated scale)
+    - Key third-party integrations
+
+  expected_output: >
+    A detailed backend architecture document in markdown format covering
+    all the areas above, with brief justifications for each choice.
+
+  output_file: "{output_dir}/backend/backend_architecture.md"
+  agent: backend_architect
+  context:
+    - analyze_requirements
