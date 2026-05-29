@@ -477,6 +477,14 @@
           <span class="nav-icon">🗄️</span> Data Model
           <span class="nav-badge">MD</span>
         </a>
+        <a class="nav-item" onclick="showSection('cost_estimate', this)">
+          <span class="nav-icon">💰</span> Cost Estimate
+          <span class="nav-badge">MD</span>
+        </a>
+        <a class="nav-item" onclick="showSection('roadmap', this)">
+          <span class="nav-icon">🗺️</span> Roadmap
+          <span class="nav-badge">MD</span>
+        </a>
 
         <div class="nav-section">Diagrams</div>
         <a class="nav-item" onclick="showSection('diagrams', this)">
@@ -519,7 +527,11 @@
           </div>
           <div class="meta-item">
             <span class="meta-label">Documents</span>
-            <span class="meta-value">{{DIAGRAMS_LEN}} diagrams</span>
+            <span class="meta-value">7 sections</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Diagrams</span>
+            <span class="meta-value">{{DIAGRAMS_LEN}} charts</span>
           </div>
         </div>
 
@@ -628,6 +640,36 @@
             class="overview-card"
             onclick="
               showSection(
+                'cost_estimate',
+                document.querySelector('[onclick*=cost_estimate]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">💰</div>
+            <div class="overview-card-title">Cost Estimate</div>
+            <div class="overview-card-desc">
+              Infra costs, team composition, timeline and budget
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
+                'roadmap',
+                document.querySelector('[onclick*=roadmap]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">🗺️</div>
+            <div class="overview-card-title">Roadmap</div>
+            <div class="overview-card-desc">
+              MVP scope, sprint plan, risks and post-MVP phases
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
                 'diagrams',
                 document.querySelector('[onclick*=diagrams]'),
               )
@@ -704,6 +746,36 @@
         <div class="content" id="content-data_model"></div>
       </section>
 
+      <!-- COST ESTIMATE -->
+      <section id="section-cost_estimate" class="section">
+        <div class="section-header">
+          <div class="section-icon">💰</div>
+          <div>
+            <h1>Cost Estimate</h1>
+            <p>
+              Infrastructure costs, team composition, timeline and total
+              investment
+            </p>
+          </div>
+        </div>
+        <div class="content" id="content-cost_estimate"></div>
+      </section>
+
+      <!-- ROADMAP -->
+      <section id="section-roadmap" class="section">
+        <div class="section-header">
+          <div class="section-icon">🗺️</div>
+          <div>
+            <h1>Implementation Roadmap</h1>
+            <p>
+              MVP scope, sprint breakdown, team responsibilities and post-MVP
+              phases
+            </p>
+          </div>
+        </div>
+        <div class="content" id="content-roadmap"></div>
+      </section>
+
       <!-- DIAGRAMS -->
       <section id="section-diagrams" class="section">
         <div class="section-header">
@@ -736,7 +808,7 @@
 
         marked.setOptions({ breaks: true, gfm: true });
 
-        ["requirements", "backend", "frontend", "system", "data_model"].forEach(
+        ["requirements", "backend", "frontend", "system", "data_model", "cost_estimate", "roadmap"].forEach(
           (key) => {
             const el = document.getElementById("content-" + key);
             if (el && CONTENT[key]) {
@@ -811,20 +883,6 @@
           );
         }
 
-        function getDiagramMeta(comment) {
-          const upper = comment.toUpperCase();
-
-          for (const [key, val] of Object.entries(DIAGRAM_NAMES)) {
-            if (upper.includes(key)) {
-              return val;
-            }
-          }
-
-          return {
-            label: comment.trim(),
-            icon: "📊",
-          };
-        }
         async function renderDiagrams() {
           const raw = CONTENT["diagrams"] || "";
 

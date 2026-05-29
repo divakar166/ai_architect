@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Build a Duolingo-style language learning platform — gamified… — Architecture Report</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+
+      :root {
+        --bg: #0d1117;
+        --surface: #161b27;
+        --surface2: #1a2035;
+        --border: #1e2433;
+        --border-hi: #2a3550;
+        --accent: #3b82f6;
+        --accent2: #8b5cf6;
+        --green: #22c55e;
+        --amber: #f59e0b;
+        --text: #cbd5e1;
+        --text-hi: #f1f5f9;
+        --text-dim: #475569;
+        --mono: "JetBrains Mono", monospace;
+        --sans: "Inter", sans-serif;
+        --sidebar-w: 260px;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        display: flex;
+        min-height: 100vh;
+      }
+
+      /* ── Sidebar ── */
+      #sidebar {
+        width: var(--sidebar-w);
+        min-height: 100vh;
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        overflow-y: auto;
+        z-index: 100;
+      }
+
+      .sidebar-header {
+        padding: 1.5rem 1.25rem 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .sidebar-logo {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+      }
+      .sidebar-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
+      }
+      .sidebar-logo span {
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--text-hi);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .sidebar-title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--text-hi);
+        line-height: 1.4;
+      }
+      .sidebar-id {
+        font-family: var(--mono);
+        font-size: 0.65rem;
+        color: var(--text-dim);
+        margin-top: 0.3rem;
+        letter-spacing: 0.04em;
+      }
+
+      .sidebar-nav {
+        padding: 0.75rem 0;
+        flex: 1;
+      }
+      .nav-section {
+        padding: 0.5rem 1.25rem 0.25rem;
+        font-size: 0.6rem;
+        font-weight: 600;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+      }
+      .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.5rem 1.25rem;
+        font-size: 0.8rem;
+        color: var(--text-dim);
+        cursor: pointer;
+        transition: all 0.15s;
+        border-left: 2px solid transparent;
+        text-decoration: none;
+      }
+      .nav-item:hover {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .nav-item.active {
+        color: var(--accent);
+        border-left-color: var(--accent);
+        background: rgba(59, 130, 246, 0.06);
+      }
+      .nav-icon {
+        font-size: 0.85rem;
+        opacity: 0.7;
+      }
+      .nav-badge {
+        margin-left: auto;
+        font-family: var(--mono);
+        font-size: 0.6rem;
+        padding: 0.1rem 0.4rem;
+        border-radius: 100px;
+        background: var(--surface2);
+        color: var(--text-dim);
+        border: 1px solid var(--border);
+      }
+
+      .sidebar-footer {
+        padding: 1rem 1.25rem;
+        border-top: 1px solid var(--border);
+        font-family: var(--mono);
+        font-size: 0.65rem;
+        color: var(--text-dim);
+      }
+
+      /* ── Main content ── */
+      #main {
+        margin-left: var(--sidebar-w);
+        flex: 1;
+        padding: 2.5rem 3rem;
+        max-width: calc(100vw - var(--sidebar-w));
+      }
+
+      .section {
+        display: none;
+        max-width: 860px;
+        animation: fadein 0.2s ease;
+      }
+      .section.active {
+        display: block;
+      }
+      @keyframes fadein {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      .section-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 2rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .section-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        background: var(--surface);
+        border: 1px solid var(--border-hi);
+      }
+      .section-header h1 {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: var(--text-hi);
+      }
+      .section-header p {
+        font-size: 0.75rem;
+        color: var(--text-dim);
+        margin-top: 0.1rem;
+      }
+
+      /* ── Markdown content ── */
+      .content h1 {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: var(--text-hi);
+        margin: 1.5rem 0 0.75rem;
+      }
+      .content h2 {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: var(--text-hi);
+        margin: 1.3rem 0 0.6rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .content h3 {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--text);
+        margin: 1rem 0 0.4rem;
+      }
+      .content h4 {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-dim);
+        margin: 0.8rem 0 0.3rem;
+      }
+      .content p {
+        font-size: 0.875rem;
+        line-height: 1.75;
+        color: var(--text);
+        margin-bottom: 0.75rem;
+      }
+      .content ul,
+      .content ol {
+        padding-left: 1.4rem;
+        margin-bottom: 0.75rem;
+      }
+      .content li {
+        font-size: 0.875rem;
+        line-height: 1.7;
+        color: var(--text);
+        margin-bottom: 0.25rem;
+      }
+      .content strong {
+        color: var(--text-hi);
+        font-weight: 600;
+      }
+      .content em {
+        color: #94a3b8;
+      }
+      .content hr {
+        border: none;
+        border-top: 1px solid var(--border);
+        margin: 1.5rem 0;
+      }
+      .content blockquote {
+        border-left: 3px solid var(--accent);
+        padding: 0.5rem 1rem;
+        background: rgba(59, 130, 246, 0.05);
+        border-radius: 0 6px 6px 0;
+        margin: 0.75rem 0;
+      }
+      .content blockquote p {
+        color: #94a3b8;
+        margin: 0;
+      }
+      .content code {
+        font-family: var(--mono);
+        font-size: 0.78rem;
+        background: #0d1117;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 0.1rem 0.4rem;
+        color: #7dd3fc;
+      }
+      .content pre {
+        background: #0d1117;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem 1.25rem;
+        overflow-x: auto;
+        margin: 0.75rem 0;
+      }
+      .content pre code {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 0.8rem;
+        color: #94a3b8;
+        line-height: 1.7;
+      }
+      .content table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+        margin: 0.75rem 0;
+      }
+      .content th {
+        background: var(--surface2);
+        color: var(--text-hi);
+        font-weight: 600;
+        padding: 0.5rem 0.75rem;
+        text-align: left;
+        border: 1px solid var(--border);
+      }
+      .content td {
+        padding: 0.45rem 0.75rem;
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+      .content tr:nth-child(even) td {
+        background: rgba(255, 255, 255, 0.015);
+      }
+
+      /* ── Mermaid diagrams ── */
+      .diagrams-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+      .diagram-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .diagram-card-header {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.7rem 1rem;
+        background: var(--surface2);
+        border-bottom: 1px solid var(--border);
+        font-family: var(--mono);
+        font-size: 0.7rem;
+        color: var(--text-dim);
+        letter-spacing: 0.05em;
+      }
+      .diagram-card-header .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .diagram-card-body {
+        padding: 1.5rem;
+        overflow-x: auto;
+        display: flex;
+        justify-content: center;
+      }
+      .diagram-card-body svg {
+        max-width: 100%;
+      }
+      .diagram-error {
+        padding: 1rem;
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        color: #f87171;
+        background: rgba(248, 113, 113, 0.05);
+        border-radius: 6px;
+      }
+
+      /* ── Overview cards ── */
+      .overview-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
+      }
+      .overview-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1rem 1.25rem;
+        cursor: pointer;
+        transition: all 0.15s;
+        text-decoration: none;
+      }
+      .overview-card:hover {
+        border-color: var(--accent);
+        background: rgba(59, 130, 246, 0.04);
+        transform: translateY(-1px);
+      }
+      .overview-card-icon {
+        font-size: 1.3rem;
+        margin-bottom: 0.5rem;
+      }
+      .overview-card-title {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-hi);
+        margin-bottom: 0.2rem;
+      }
+      .overview-card-desc {
+        font-size: 0.75rem;
+        color: var(--text-dim);
+        line-height: 1.5;
+      }
+
+      .meta-row {
+        display: flex;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+        padding: 1rem 1.25rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+      .meta-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+      }
+      .meta-label {
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-dim);
+        font-family: var(--mono);
+      }
+      .meta-value {
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: var(--text-hi);
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Sidebar -->
+    <nav id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">
+          <div class="sidebar-dot"></div>
+          <span>AI Architect</span>
+        </div>
+        <div class="sidebar-title">Build a Duolingo-style language learning platform — gamified…</div>
+        <div class="sidebar-id">build-a-duolingo-style-languag-eeb10b</div>
+      </div>
+
+      <div class="sidebar-nav">
+        <div class="nav-section">Report</div>
+        <a class="nav-item active" onclick="showSection('overview', this)">
+          <span class="nav-icon">🏠</span> Overview
+        </a>
+
+        <div class="nav-section">Documents</div>
+        <a class="nav-item" onclick="showSection('requirements', this)">
+          <span class="nav-icon">📋</span> Requirements
+          <span class="nav-badge">MD</span>
+        </a>
+        <a class="nav-item" onclick="showSection('backend', this)">
+          <span class="nav-icon">⚙️</span> Backend Architecture
+          <span class="nav-badge">MD</span>
+        </a>
+        <a class="nav-item" onclick="showSection('frontend', this)">
+          <span class="nav-icon">🖥️</span> Frontend Architecture
+          <span class="nav-badge">MD</span>
+        </a>
+        <a class="nav-item" onclick="showSection('system', this)">
+          <span class="nav-icon">🌐</span> System Design
+          <span class="nav-badge">MD</span>
+        </a>
+        <a class="nav-item" onclick="showSection('data_model', this)">
+          <span class="nav-icon">🗄️</span> Data Model
+          <span class="nav-badge">MD</span>
+        </a>
+        <a class="nav-item" onclick="showSection('cost_estimate', this)">
+          <span class="nav-icon">💰</span> Cost Estimate
+          <span class="nav-badge">MD</span>
+        </a>
+        <a class="nav-item" onclick="showSection('roadmap', this)">
+          <span class="nav-icon">🗺️</span> Roadmap
+          <span class="nav-badge">MD</span>
+        </a>
+
+        <div class="nav-section">Diagrams</div>
+        <a class="nav-item" onclick="showSection('diagrams', this)">
+          <span class="nav-icon">📊</span> All Diagrams
+          <span class="nav-badge">5</span>
+        </a>
+      </div>
+
+      <div class="sidebar-footer">
+        Generated 29 May 2026, 17:16<br />
+        CrewAI · Modal · Qwen2.5-Coder-7B-Instruct
+      </div>
+    </nav>
+
+    <!-- Main -->
+    <main id="main">
+      <!-- OVERVIEW -->
+      <section id="section-overview" class="section active">
+        <div class="section-header">
+          <div>
+            <h1>Overview</h1>
+            <p>Architecture report for your product idea</p>
+          </div>
+        </div>
+
+        <div class="meta-row">
+          <div class="meta-item">
+            <span class="meta-label">Task ID</span>
+            <span class="meta-value" style="font-family: var(--mono)"
+              >build-a-duolingo-style-languag-eeb10b</span
+            >
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Generated</span>
+            <span class="meta-value">29 May 2026, 17:16</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Agents</span>
+            <span class="meta-value">8</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Documents</span>
+            <span class="meta-value">7 sections</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Diagrams</span>
+            <span class="meta-value">5 charts</span>
+          </div>
+        </div>
+
+        <div
+          style="
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+          "
+        >
+          <div
+            style="
+              font-size: 0.65rem;
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+              color: var(--text-dim);
+              font-family: var(--mono);
+              margin-bottom: 0.5rem;
+            "
+          >
+            Product Idea
+          </div>
+          <div
+            style="font-size: 0.95rem; color: var(--text-hi); line-height: 1.6"
+          >
+            Build a Duolingo-style language learning platform — gamified lessons, spaced repetition, leaderboards, AI-generated conversation practice, mobile + web, global launch targeting 100k users in year 1, VC-backed with a team of 8.
+          </div>
+        </div>
+
+        <div class="overview-grid">
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
+                'requirements',
+                document.querySelector('[onclick*=requirements]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">📋</div>
+            <div class="overview-card-title">Requirements</div>
+            <div class="overview-card-desc">
+              Product summary, user types, core features, MVP scope
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
+                'backend',
+                document.querySelector('[onclick*=backend]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">⚙️</div>
+            <div class="overview-card-title">Backend Architecture</div>
+            <div class="overview-card-desc">
+              Framework, API design, database, auth, caching
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
+                'frontend',
+                document.querySelector('[onclick*=frontend]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">🖥️</div>
+            <div class="overview-card-title">Frontend Architecture</div>
+            <div class="overview-card-desc">
+              Framework, state management, routing, component structure
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection('system', document.querySelector('[onclick*=system]'))
+            "
+          >
+            <div class="overview-card-icon">🌐</div>
+            <div class="overview-card-title">System Design</div>
+            <div class="overview-card-desc">
+              Infrastructure, deployment, observability, DR strategy
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
+                'data_model',
+                document.querySelector('[onclick*=data_model]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">🗄️</div>
+            <div class="overview-card-title">Data Model</div>
+            <div class="overview-card-desc">
+              Entities, relationships, schema, indexing strategy
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
+                'cost_estimate',
+                document.querySelector('[onclick*=cost_estimate]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">💰</div>
+            <div class="overview-card-title">Cost Estimate</div>
+            <div class="overview-card-desc">
+              Infra costs, team composition, timeline and budget
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
+                'roadmap',
+                document.querySelector('[onclick*=roadmap]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">🗺️</div>
+            <div class="overview-card-title">Roadmap</div>
+            <div class="overview-card-desc">
+              MVP scope, sprint plan, risks and post-MVP phases
+            </div>
+          </a>
+          <a
+            class="overview-card"
+            onclick="
+              showSection(
+                'diagrams',
+                document.querySelector('[onclick*=diagrams]'),
+              )
+            "
+          >
+            <div class="overview-card-icon">📊</div>
+            <div class="overview-card-title">Diagrams</div>
+            <div class="overview-card-desc">
+              System context, components, sequence, ER, deployment
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- REQUIREMENTS -->
+      <section id="section-requirements" class="section">
+        <div class="section-header">
+          <div class="section-icon">📋</div>
+          <div>
+            <h1>Requirements</h1>
+            <p>Product summary, user types, features and MVP scope</p>
+          </div>
+        </div>
+        <div class="content" id="content-requirements"></div>
+      </section>
+
+      <!-- BACKEND -->
+      <section id="section-backend" class="section">
+        <div class="section-header">
+          <div class="section-icon">⚙️</div>
+          <div>
+            <h1>Backend Architecture</h1>
+            <p>Framework, API design, database, auth and caching strategy</p>
+          </div>
+        </div>
+        <div class="content" id="content-backend"></div>
+      </section>
+
+      <!-- FRONTEND -->
+      <section id="section-frontend" class="section">
+        <div class="section-header">
+          <div class="section-icon">🖥️</div>
+          <div>
+            <h1>Frontend Architecture</h1>
+            <p>Framework, state management, routing and deployment</p>
+          </div>
+        </div>
+        <div class="content" id="content-frontend"></div>
+      </section>
+
+      <!-- SYSTEM -->
+      <section id="section-system" class="section">
+        <div class="section-header">
+          <div class="section-icon">🌐</div>
+          <div>
+            <h1>System Design</h1>
+            <p>
+              Infrastructure, deployment pipeline, observability and security
+            </p>
+          </div>
+        </div>
+        <div class="content" id="content-system"></div>
+      </section>
+
+      <!-- DATA MODEL -->
+      <section id="section-data_model" class="section">
+        <div class="section-header">
+          <div class="section-icon">🗄️</div>
+          <div>
+            <h1>Data Model</h1>
+            <p>Entities, relationships, schema decisions and indexing</p>
+          </div>
+        </div>
+        <div class="content" id="content-data_model"></div>
+      </section>
+
+      <!-- COST ESTIMATE -->
+      <section id="section-cost_estimate" class="section">
+        <div class="section-header">
+          <div class="section-icon">💰</div>
+          <div>
+            <h1>Cost Estimate</h1>
+            <p>
+              Infrastructure costs, team composition, timeline and total
+              investment
+            </p>
+          </div>
+        </div>
+        <div class="content" id="content-cost_estimate"></div>
+      </section>
+
+      <!-- ROADMAP -->
+      <section id="section-roadmap" class="section">
+        <div class="section-header">
+          <div class="section-icon">🗺️</div>
+          <div>
+            <h1>Implementation Roadmap</h1>
+            <p>
+              MVP scope, sprint breakdown, team responsibilities and post-MVP
+              phases
+            </p>
+          </div>
+        </div>
+        <div class="content" id="content-roadmap"></div>
+      </section>
+
+      <!-- DIAGRAMS -->
+      <section id="section-diagrams" class="section">
+        <div class="section-header">
+          <div class="section-icon">📊</div>
+          <div>
+            <h1>Diagrams</h1>
+            <p>System context, components, sequence, ER and deployment</p>
+          </div>
+        </div>
+        <div class="diagrams-grid" id="diagrams-container"></div>
+      </section>
+    </main>
+
+    <script>
+        // Navigation
+        function showSection(id, navEl) {
+          document
+            .querySelectorAll(".section")
+            .forEach((s) => s.classList.remove("active"));
+          document
+            .querySelectorAll(".nav-item")
+            .forEach((n) => n.classList.remove("active"));
+          const sec = document.getElementById("section-" + id);
+          if (sec) sec.classList.add("active");
+          if (navEl) navEl.classList.add("active");
+        }
+
+        // Markdown rendering
+        const CONTENT = {"requirements": "# Requirements — LanguageMaster\n\n## Product Summary\nLanguageMaster is a gamified language learning platform offering spaced repetition, leaderboards, and AI-generated conversation practice. It caters to language learners worldwide, providing both mobile and web access. The platform aims for a freemium model with ads and supports multiple languages and regions. With an initial focus on 100k users within the first year, the project is backed by a small team of 8, requiring careful planning for scalability and resource allocation.\n\n## User Types & Roles\n1. **Learner**: Users interested in learning new languages through interactive lessons and spaced repetition.\n2. **Instructor**: Educators or native speakers who can create and manage courses.\n3. **Admin**: Platform administrators responsible for managing user accounts, content, and settings.\n\n## Core Features (MVP)\n1. **Gamified Lessons**: Interactive lessons with badges, points, and rewards to motivate learners.\n   - Key Constraints: Offline-capable, requires payment for premium features.\n   \n2. **Spaced Repetition System**: Algorithm-driven review schedule to reinforce vocabulary and grammar.\n   - Key Constraints: Real-time updates, offline-capable.\n   \n3. **Leaderboards**: Global and local leaderboards to track progress and compete with peers.\n   - Key Constraints: Real-time updates, offline-capable.\n   \n4. **AI-Generated Conversation Practice**: Real-time chatbot for practicing conversational skills.\n   - Key Constraints: Real-time interaction, offline-capable.\n   \n5. **Multi-Language Support**: Content and features available in multiple languages and regions.\n   - Key Constraints: Localization, cultural sensitivity.\n\n## Optional Features (Post-MVP)\n1. **Custom Courses**: Allow instructors to create tailored courses with specific learning objectives.\n2. **Community Forums**: Spaces for learners to discuss topics, share resources, and connect.\n3. **Progress Analytics**: Detailed insights into learner performance and areas for improvement.\n4. **Offline Mode**: Full functionality without internet connection, including lesson playback and practice exercises.\n\n## Technical Challenges\n- **Fan-Out Writes**: Efficiently handling real-time updates across thousands of users.\n- **Scalable Data Storage**: Storing and retrieving large amounts of user data globally.\n- **Real-Time Chat Integration**: Ensuring low-latency communication between users and the chatbot.\n- **Localization**: Supporting multiple languages and regions while maintaining cultural relevance.\n\n## Scalability Concerns\n- **Expected Scale**: 100k users within the first year, potentially growing to 1M+ over time.\n- **Top Bottlenecks**:\n  1. Database Performance: Handling high write loads from frequent user interactions.\n  2. Network Latency: Ensuring fast response times for global users.\n  3. Server Capacity: Managing increased traffic during peak usage periods.\n\n## Non-Functional Requirements\n- **Performance Targets**: Average response time under 1 second for critical operations.\n- **Uptime SLA**: 99.9% uptime to ensure minimal downtime for users.\n- **Compliance/Regulatory Needs**: Adherence to GDPR, COPPA, and other relevant regulations.\n- **Security Requirements**: Implement robust encryption, secure authentication, and regular audits.\n- **Accessibility**: Ensure platform usability for users with disabilities.\n- **Internationalization**: Design for easy localization and adaptation to various cultures.\n\n## Recommended MVP Scope\n### In MVP:\n- Basic gamified lessons with spaced repetition.\n- Leaderboards and real-time chatbot for conversation practice.\n- Multi-language support for core features.\n- Freemium model with basic ad-supported version.\n\n### Out of MVP:\n- Custom courses and community forums.\n- Progress analytics and offline mode.\n\nEstimated MVP Timeline: 12 weeks (with a small team of 8).", "backend": "# Backend Architecture — LanguageMaster\n\n## Framework & Language\n**Node.js with Express**  \nWe choose Node.js with Express because it offers excellent performance, a vast ecosystem of libraries, and a non-blocking I/O model which is ideal for handling concurrent requests. Given our small team size and the need for rapid development, Node.js allows us to build a scalable and maintainable backend efficiently.\n\n## API Architecture\n**RESTful API**  \nREST is suitable for our use case due to its simplicity and wide adoption. We will expose the following endpoints:\n\n| Method | Path                  | Purpose                                          |\n|--------|-----------------------|--------------------------------------------------|\n| GET    | /api/users            | Retrieve user profiles                           |\n| POST   | /api/users/register   | Register a new user                              |\n| PUT    | /api/users/update     | Update user profile                            |\n| GET    | /api/courses          | Fetch course listings                            |\n| POST   | /api/courses/create   | Create a new course                              |\n| PUT    | /api/courses/update   | Update an existing course                        |\n| DELETE | /api/courses/delete   | Delete a course                                  |\n\n## Database Design\n**Primary Database: PostgreSQL**  \nPostgreSQL is chosen for its reliability, ACID compliance, and extensive feature set. It will handle all user data, course content, and transactional operations.\n\n**Secondary Stores:**\n- **Redis**: For caching frequently accessed data such as user sessions, leaderboard scores, and chat messages to reduce database load and improve response times.\n- **Elasticsearch**: For full-text search capabilities on user profiles, course descriptions, and conversation logs.\n- **Amazon S3**: For storing multimedia content like images, videos, and audio files associated with courses and user activities.\n\n## Authentication & Authorization\n**JWT (JSON Web Tokens)**  \nJWT is used for authentication and authorization. Upon successful login, a JWT is issued with claims representing the user's identity and roles. The token is stored in the client's local storage and sent with each request to authenticate the user. Refresh tokens are used to obtain new access tokens when the current one expires.\n\n**Role-Based Access Control (RBAC)**  \nRBAC is implemented using middleware that checks the user's role before allowing access to certain routes. For example, only admins can delete courses, while learners can only update their own profiles.\n\n## Caching Strategy\n**Caching Approach:**  \n- **User Sessions:** Cached in-memory using Redis to minimize database hits.\n- **Leaderboard Scores:** Cached in Redis for quick retrieval.\n- **Chat Messages:** Cached in Redis for near-real-time delivery.\n- **Course Descriptions:** Cached in Redis for faster page load times.\n\n**Cache Invalidation:**  \nInvalidation is handled using Redis pub/sub. When a user's profile or course details are updated, a message is published to invalidate the corresponding cache entries.\n\n## Background Jobs & Async Processing\n**Async Tasks:**\n- **Email Notifications:** Send welcome emails, password reset notifications, and course completion certificates asynchronously.\n- **Webhook Deliveries:** Handle third-party webhook events such as user registration and course enrollment.\n- **Scheduled Jobs:** Daily backups, weekly reports, and monthly analytics processing.\n- **Heavy Computation:** AI-generated conversation practice responses are processed in the background using worker queues.\n\n**Queue/Worker Strategy:**  \n- **RabbitMQ:** Used for asynchronous task queuing. Workers consume tasks from the queue and process them independently.\n- **Celery:** Python library for distributed task queues, ensuring efficient and reliable execution of background jobs.\n\n## Scalability Plan\n**Horizontal Scaling Approach:**  \nThe backend will be designed as a microservice architecture, allowing individual services to scale independently based on demand. Each microservice will be containerized using Docker and deployed on a Kubernetes cluster.\n\n**Stateless Design Decisions:**  \nAll services will be stateless, ensuring they can be easily scaled out by adding more instances. Stateful data will be managed by external databases and caches.\n\n**Sharding Strategy:**  \nDatabase sharding will be implemented to distribute data across multiple nodes. This will help in handling high write loads and improving query performance.\n\n## Third-Party Integrations\n| Service         | Provider       | Justification                                      |\n|-----------------|----------------|----------------------------------------------------|\n| Payments        | Stripe         | Secure and widely adopted payment gateway.           |\n| Email           | SendGrid       | Reliable email delivery with transactional templates.|\n| SMS             | Twilio         | Global SMS coverage and integration flexibility.      |\n| Maps            | Google Maps API| Accurate geolocation and mapping services.           |\n| AI APIs         | Dialogflow     | Natural language processing for chatbot responses.    |\n\n## Security Considerations\n**Input Validation:**  \nAll inputs will be validated using Joi schemas to prevent SQL injection, XSS attacks, and other common vulnerabilities.\n\n**Rate Limiting:**  \nRate limiting will be applied to public endpoints to prevent abuse and denial-of-service attacks. Limits will be enforced using Express middlewares.\n\n**Secrets Management:**  \nSensitive information such as API keys, database credentials, and encryption keys will be stored securely using environment variables and AWS Secrets Manager.\n\n**OWASP Top Risks:**  \nWe will address the following OWASP top risks: Injection Flaws, Broken Authentication, Sensitive Data Exposure, XML External Entities (XXE),Broken Access Control, Security Misconfiguration, Cross-Site Scripting (XSS), Insecure Deserialization, Using Components with Known Vulnerabilities, Insufficient Logging & Monitoring.\n\n**Compliance Requirements:**  \nGDPR, COPPA, and other relevant regulations will be adhered to by implementing appropriate data protection measures, conducting regular security audits, and ensuring user privacy policies are transparent and compliant.", "frontend": "# Frontend Architecture — LanguageMaster\n\n## Framework & Platform Choice\n**React Native**  \nReact Native is chosen for this project because it allows us to build a single codebase that can run natively on both iOS and Android platforms. Given our requirement for a mobile-first experience and the limited team size, React Native provides a balance between performance and development efficiency. Additionally, the React Native ecosystem is vibrant, with numerous libraries and tools that can help us achieve our goals.\n\n## State Management\n**Zustand**  \nZustand is selected as the state management solution because it offers a simple and performant way to manage global state. Unlike Redux, Zustand does not require boilerplate code and provides better developer ergonomics. It is particularly well-suited for smaller applications and teams, making it an excellent fit for LanguageMaster's MVP scope.\n\n## Routing Strategy\n**React Navigation**  \nReact Navigation is used for routing in our application. The main routes include:\n- **Home Screen**: Displays a list of available courses and leaderboards.\n- **Lesson Screen**: Provides interactive lessons with spaced repetition.\n- **Chat Screen**: Real-time chatbot for conversation practice.\n- **Profile Screen**: Allows users to view and edit their profiles.\n- **Settings Screen**: Manages account settings and preferences.\n\nProtected routes include the Lesson and Chat screens, which require authentication. Redirect logic ensures that unauthenticated users are redirected to the Login screen.\n\n## API Communication Layer\n**Axios**  \nAxios is used as the HTTP client for making API calls. The base URL is configured to point to the backend server. Auth headers are injected automatically for authenticated requests. Error handling strategies include retry mechanisms and custom error messages. Loading and error states are managed using React hooks and context.\n\n```javascript\nimport axios from 'axios';\n\nconst apiClient = axios.create({\n  baseURL: 'https://backend-api.example.com',\n});\n\napiClient.interceptors.request.use((config) => {\n  const token = localStorage.getItem('token');\n  if (token) {\n    config.headers.Authorization = `Bearer ${token}`;\n  }\n  return config;\n}, (error) => Promise.reject(error));\n\nexport default apiClient;\n```\n\n## Authentication Flow\n1. **Login**: Users enter their credentials, and upon successful validation, a JWT is returned.\n2. **Token Storage**: The JWT is stored in `localStorage` to persist the user's session across browser reloads.\n3. **Route Protection**: Protected routes check for the presence of a valid token in `localStorage`. If absent, users are redirected to the Login screen.\n4. **Token Refresh**: Before each request, the token expiration is checked. If close to expiring, a new token is fetched using a refresh token stored in `localStorage`.\n5. **Logout**: Removing the token from `localStorage` and navigating to the Login screen.\n\n## Key Pages & Components\n- **Home Screen**: \n  - **Components**: CourseList, Leaderboard, UserProfile\n  - **Hierarchy**: HomeScreen -> CourseList -> CourseItem -> Leaderboard -> LeaderboardItem -> UserProfile -> ProfileInfo\n  \n- **Lesson Screen**:\n  - **Components**: LessonContent, SpacedRepetition, Quiz\n  - **Hierarchy**: LessonScreen -> LessonContent -> SpacedRepetition -> Card -> Quiz -> Question\n  \n- **Chat Screen**:\n  - **Components**: ChatMessages, InputField\n  - **Hierarchy**: ChatScreen -> ChatMessages -> Message -> InputField -> TextInput\n\n## Performance Strategy\n**Code Splitting & Lazy Loading**  \nCode splitting is achieved using React.lazy and Suspense to load components on-demand. Critical paths are prioritized, and non-critical modules are loaded lazily. Image optimization is done using the `react-native-fast-image` library. Bundle size targets are set to keep the app lightweight and fast.\n\n**Server-Side Rendering (SSR)**  \nFor the web version, Next.js is used to enable SSR, improving initial load times and SEO.\n\n## Build, Testing & Deployment\n**Build Tool**: Webpack  \n**Test Framework**: Jest & React Testing Library  \n**CI Pipeline Steps**: Linting, Testing, Code Coverage, Build  \n**Deployment Target**: Vercel for web, App Store for mobile\n\nBy following this architecture, we ensure a scalable, maintainable, and performant frontend for LanguageMaster, leveraging the strengths of React Native and modern web technologies.", "system": "# System Design — LanguageMaster\n\n## Infrastructure Overview\n**Cloud Provider Choice:** AWS  \nJustification: AWS offers a comprehensive suite of services, including EC2, RDS, DynamoDB, S3, and Lambda, which aligns well with our needs for scalability, reliability, and cost-effectiveness.\n\n**Overall Deployment Model:** Hybrid (On-premises + Cloud)  \nJustification: While most services will be hosted on AWS, we'll leverage on-premises servers for sensitive operations like AI training and batch processing to meet regulatory requirements and ensure data sovereignty.\n\n## Deployment Architecture\n1. **Source Code Repository:** GitHub  \n   - **Branches:** `main`, `develop`, `feature/*`\n   - **CI/CD Pipeline:** GitHub Actions  \n     - **Stages:** Linting, Unit Tests, Integration Tests, Build, Deploy\n\n2. **Development Environment:**  \n   - **EC2 Instances:** t2.medium  \n   - **Services:** Node.js, PostgreSQL, Redis, Elasticsearch, RabbitMQ\n\n3. **Staging Environment:**  \n   - **EC2 Instances:** m5.large  \n   - **Services:** Node.js, PostgreSQL, Redis, Elasticsearch, RabbitMQ\n\n4. **Production Environment:**  \n   - **EC2 Instances:** c5.xlarge  \n   - **Services:** Node.js, PostgreSQL, Redis, Elasticsearch, RabbitMQ\n\n## Container & Orchestration Strategy\n**Docker Setup:**  \n- **Images:** Node.js, PostgreSQL, Redis, Elasticsearch, RabbitMQ\n- **Container Registry:** Amazon ECR\n\n**Orchestration Choice:** ECS  \nJustification: ECS provides fine-grained control over container placement and scaling, making it suitable for our hybrid deployment model. It also integrates seamlessly with AWS services like Fargate for serverless container orchestration.\n\n## Inter-Service Communication\n**Communication Protocol:** REST  \n**Message Broker:** None  \nJustification: REST is sufficient for our use case, especially since most services are stateless and communicate via API calls. Asynchronous communication can be added later if needed.\n\n## Observability Stack\n**Logging:**  \n- **Tool:** AWS CloudWatch Logs  \n- **Destination:** AWS CloudWatch Logs Insights for analysis\n\n**Metrics:**  \n- **Tool:** Prometheus  \n- **Dashboard:** Grafana\n\n**Tracing:**  \n- **Tool:** AWS X-Ray\n\n**Alerting Strategy:**  \n- **Tool:** AWS CloudWatch Alarms  \n- **Notifications:** SNS for alerts\n\n## Security & Network Topology\n**VPC Design:**  \n- **Subnets:** Public, Private, Isolated  \n- **Firewall Rules:** Inbound and outbound rules to restrict access\n\n**TLS Termination:**  \n- **Provider:** AWS ELB  \n- **Certificate:** ACM\n\n**WAF/DDoS Protection:**  \n- **AWS WAF:** To protect against common web exploits\n- **AWS Shield:** For DDoS mitigation\n\n## Disaster Recovery & Backup\n**RTO:** 1 hour  \n**RPO:** 15 minutes  \n**Backup Strategy:**  \n- **Database:** Automated snapshots of RDS instances\n- **Object Storage:** Regular backups of S3 buckets\n\n**Failover Approach:**  \n- **Auto-scaling Groups:** To handle sudden surges in traffic\n- **Cross-region Replication:** For disaster recovery\n\n## Estimated Infrastructure Cost Monthly Breakdown at MVP Scale\n| Service                   | Cost Estimate (USD) | Notes                                                                 |\n|---------------------------|---------------------|-------------------------------------------------------------------------|\n| **EC2 Instances (t2.medium)** | $100                | Development and staging environments                                   |\n| **EC2 Instances (m5.large)**  | $200                | Production environment                                                   |\n| **EC2 Instances (c5.xlarge)** | $400                | Production environment                                                   |\n| **RDS PostgreSQL**          | $75                 | Primary database                                                       |\n| **Redis Cache**             | $10                 | Caching frequently accessed data                                         |\n| **Elasticsearch**           | $20                 | Full-text search capabilities                                            |\n| **S3 Storage**              | $5                  | Multimedia content storage                                               |\n| **ECS Cluster**             | $15                 | Container orchestration                                                  |\n| **Prometheus & Grafana**    | $10                 | Observability stack                                                      |\n| **AWS CloudWatch Logs**     | $5                  | Logging and monitoring                                                 |\n| **AWS CloudWatch Alarms**   | $5                  | Alerting                                                               |\n| **AWS WAF**                 | $10                 | Web Application Firewall                                                 |\n| **AWS Shield**              | $10                 | DDoS Protection                                                          |\n| **Total**                   | $600                |                                                                         |\n\n**Top 3 Cost Drivers:**  \n1. **EC2 Instances:** High demand for compute resources.\n2. **RDS PostgreSQL:** Large dataset and complex queries.\n3. **Elasticsearch:** Full-text search and analytics.", "data_model": "# Data Model — LanguageMaster\n\n## Entities & Attributes\n\n### User\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each user.                                            |\n| username      | VARCHAR(50)  | UNIQUE, NOT NULL          | Username chosen by the user.                                                |\n| email         | VARCHAR(100) | UNIQUE, NOT NULL          | Email address of the user.                                                  |\n| password_hash | VARCHAR(255) | NOT NULL                  | Hashed password for security.                                               |\n| role          | ENUM('learner', 'instructor', 'admin') | NOT NULL | Role of the user.                                                           |\n| created_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the user was created.                                        |\n| updated_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the user was last updated.                                   |\n\n### Course\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each course.                                            |\n| title         | VARCHAR(100) | NOT NULL                  | Title of the course.                                                        |\n| description   | TEXT         | NOT NULL                  | Description of the course.                                                    |\n| language_id   | UUID         | FOREIGN KEY REFERENCES Language(id), NOT NULL | ID of the language the course is in.                                         |\n| instructor_id | UUID         | FOREIGN KEY REFERENCES Instructor(id), NOT NULL | ID of the instructor who created the course.                                 |\n| created_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the course was created.                                        |\n| updated_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the course was last updated.                                   |\n\n### Lesson\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each lesson.                                            |\n| course_id     | UUID         | FOREIGN KEY REFERENCES Course(id), NOT NULL | ID of the course the lesson belongs to.                                       |\n| title         | VARCHAR(100) | NOT NULL                  | Title of the lesson.                                                        |\n| content       | TEXT         | NOT NULL                  | Content of the lesson.                                                      |\n| created_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the lesson was created.                                        |\n| updated_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the lesson was last updated.                                   |\n\n### SpacedRepetitionItem\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each item.                                              |\n| lesson_id     | UUID         | FOREIGN KEY REFERENCES Lesson(id), NOT NULL | ID of the lesson the item belongs to.                                         |\n| word          | VARCHAR(50)  | NOT NULL                  | Word or phrase to learn.                                                    |\n| definition    | TEXT         | NOT NULL                  | Definition of the word or phrase.                                             |\n| next_review   | TIMESTAMP    | NOT NULL                  | Next scheduled review date.                                                 |\n| created_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the item was created.                                        |\n| updated_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the item was last updated.                                   |\n\n### LeaderboardEntry\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each entry.                                             |\n| user_id       | UUID         | FOREIGN KEY REFERENCES User(id), NOT NULL | ID of the user.                                                             |\n| score         | INTEGER      | NOT NULL                  | Score achieved by the user.                                                   |\n| rank          | INTEGER      | NOT NULL                  | Rank of the user on the leaderboard.                                          |\n| created_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the entry was created.                                         |\n| updated_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the entry was last updated.                                    |\n\n### ChatMessage\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each message.                                           |\n| sender_id     | UUID         | FOREIGN KEY REFERENCES User(id), NOT NULL | ID of the sender.                                                           |\n| receiver_id   | UUID         | FOREIGN KEY REFERENCES User(id), NOT NULL | ID of the receiver.                                                         |\n| content       | TEXT         | NOT NULL                  | Content of the message.                                                       |\n| timestamp     | TIMESTAMP    | NOT NULL                  | Timestamp when the message was sent.                                          |\n| read          | BOOLEAN      | DEFAULT FALSE             | Indicates whether the message has been read.                                  |\n\n### Language\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each language.                                          |\n| name          | VARCHAR(50)  | UNIQUE, NOT NULL          | Name of the language.                                                       |\n| iso_code      | VARCHAR(10)  | UNIQUE, NOT NULL          | ISO code of the language.                                                     |\n| created_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the language was created.                                      |\n| updated_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the language was last updated.                                 |\n\n### Instructor\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each instructor.                                        |\n| user_id       | UUID         | FOREIGN KEY REFERENCES User(id), NOT NULL | ID of the user who is also an instructor.                                     |\n| bio           | TEXT         | NOT NULL                  | Bio of the instructor.                                                        |\n| created_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the instructor was created.                                    |\n| updated_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the instructor was last updated.                               |\n\n### Payment\n| Field         | Type         | Constraints               | Description                                                                 |\n|---------------|--------------|---------------------------|-----------------------------------------------------------------------------|\n| id            | UUID         | PRIMARY KEY, NOT NULL     | Unique identifier for each payment.                                           |\n| user_id       | UUID         | FOREIGN KEY REFERENCES User(id), NOT NULL | ID of the user who made the payment.                                          |\n| amount        | DECIMAL(10,2)| NOT NULL                  | Amount paid.                                                                  |\n| currency      | VARCHAR(3)   | NOT NULL                  | Currency of the payment.                                                      |\n| status        | ENUM('pending', 'completed', 'failed') | NOT NULL | Status of the payment.                                                        |\n| created_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the payment was created.                                       |\n| updated_at    | TIMESTAMP    | NOT NULL                  | Timestamp when the payment was last updated.                                  |\n\n## Relationships\n\n- **1:N Relationship**: User -> Course (One user can create many courses).\n- **1:N Relationship**: User -> Lesson (One user can create many lessons).\n- **1:N Relationship**: User -> SpacedRepetitionItem (One user can have many items).\n- **1:N Relationship**: User -> LeaderboardEntry (One user can have many entries).\n- **1:N Relationship**: User -> ChatMessage (One user can send/receive many messages).\n- **1:N Relationship**: User -> Payment (One user can make many payments).\n- **N:N Relationship**: User <-> Course (Many users can enroll in many courses).\n- **1:N Relationship**: Course -> Lesson (One course can have many lessons).\n- **1:N Relationship**: Lesson -> SpacedRepetitionItem (One lesson can have many items).\n- **1:N Relationship**: Course -> Payment (One course can generate many payments).\n\n## Primary & Foreign Keys\n\n- **Primary Keys**:\n  - `id` in `User`\n  - `id` in `Course`\n  - `id` in `Lesson`\n  - `id` in `SpacedRepetitionItem`\n  - `id` in `LeaderboardEntry`\n  - `id` in `ChatMessage`\n  - `id` in `Payment`\n  - `id` in `Language`\n  - `id` in `Instructor`\n\n- **Foreign Keys**:\n  - `user_id` in `User`\n  - `course_id` in `Course`\n  - `lesson_id` in `Lesson`\n  - `language_id` in `Course`\n  - `instructor_id` in `Course`\n  - `sender_id` in `ChatMessage`\n  - `receiver_id` in `ChatMessage`\n  - `user_id` in `Payment`\n\n## Index Strategy\n\n- **Index on `User.username`**: B-tree, unique, supports login and registration queries.\n- **Index on `Course.title`**: B-tree, supports search and filtering.\n- **Index on `Lesson.created_at`**: B-tree, supports sorting and pagination.\n- **Index on `SpacedRepetitionItem.next_review`**: B-tree, supports scheduling and reminders.\n- **Index on `LeaderboardEntry.score`**: B-tree, supports ranking and sorting.\n- **Index on `ChatMessage.timestamp`**: B-tree, supports chronological messaging.\n- **Index on `Payment.amount`**: B-tree, supports financial reporting and analysis.\n\n## Partitioning & Sharding\n\n- **Partitioning Strategy**: Not required for MVP. Expected scale will not necessitate partitioning.\n- **Sharding Strategy**: Not required for MVP. Expected scale will not necessitate sharding.\n\n## Audit & Soft Delete Patterns\n\n- **Audit Logs**: \n  - `created_at`: Automatically populated on creation.\n  - `updated_at`: Automatically populated on update.\n- **Soft Deletes**: \n  - `deleted_at`: Nullable timestamp indicating deletion. Set to `NULL` for active records.\n\nBy following this data model, LanguageMaster will be well-equipped to handle the initial 100k users and scale effectively as the platform grows.", "cost_estimate": "# Cost & Resource Estimate — LanguageMaster\n\n## Infrastructure Costs (Monthly at MVP Scale)\n\n| Service                   | Provider | Tier/Config                          | Est. Monthly Cost (USD) | Notes                                                                 |\n|---------------------------|----------|--------------------------------------|-------------------------|-------------------------------------------------------------------------|\n| **EC2 Instances (t2.medium)** | AWS      | On-demand                            | $100                    | Development and staging environments                                   |\n| **EC2 Instances (m5.large)**  | AWS      | On-demand                            | $200                    | Production environment                                                   |\n| **EC2 Instances (c5.xlarge)** | AWS      | On-demand                            | $400                    | Production environment                                                   |\n| **RDS PostgreSQL**          | AWS      | db.t3.small                          | $75                     | Primary database                                                       |\n| **Redis Cache**             | AWS      | t2.micro                             | $10                     | Caching frequently accessed data                                         |\n| **Elasticsearch**           | AWS      | t2.micro                             | $20                     | Full-text search capabilities                                            |\n| **S3 Storage**              | AWS      | Standard                             | $5                      | Multimedia content storage                                               |\n| **ECS Cluster**             | AWS      | On-demand                            | $15                     | Container orchestration                                                  |\n| **Prometheus & Grafana**    | AWS      | Free tier                            | $10                     | Observability stack                                                      |\n| **AWS CloudWatch Logs**     | AWS      | Free tier                            | $5                      | Logging and monitoring                                                 |\n| **AWS CloudWatch Alarms**   | AWS      | Free tier                            | $5                      | Alerting                                                               |\n| **AWS WAF**                 | AWS      | Free tier                            | $10                     | Web Application Firewall                                                 |\n| **AWS Shield**              | AWS      | Free tier                            | $10                     | DDoS Protection                                                          |\n| **Total**                   |          |                                      | **$600**                |                                                                         |\n\n**Top 3 Cost Drivers:**  \n1. **EC2 Instances:** High demand for compute resources.\n2. **RDS PostgreSQL:** Large dataset and complex queries.\n3. **Elasticsearch:** Full-text search and analytics.\n\n## Third-Party API Costs\n\n| Service         | Purpose                         | Pricing Model               | Est. Monthly Cost (USD) |\n|-----------------|---------------------------------|-----------------------------|-------------------------|\n| **Payments**    | Stripe                          | Transaction-based fee       | $10                     |\n| **Email**       | SendGrid                        | Usage-based fee             | $10                     |\n| **SMS**         | Twilio                          | Usage-based fee             | $10                     |\n| **Maps**        | Google Maps API                 | Usage-based fee             | $10                     |\n| **AI APIs**     | Dialogflow                      | Request-based fee           | $10                     |\n| **Total**       |                                 |                             | **$50**                 |\n\n## Engineering Team Composition\n\n| Role            | Seniority | Count | Responsibility                                                    |\n|-----------------|-----------|-------|-------------------------------------------------------------------|\n| **Backend Engineer** | Mid       | 2     | Develop and maintain the backend services, including API endpoints, database models, and background jobs. |\n| **Frontend Developer** | Junior    | 2     | Build the frontend interface for mobile and web applications.      |\n| **DevOps Engineer** | Junior    | 1     | Manage infrastructure, CI/CD pipelines, and deployment processes. |\n| **Project Manager** | Senior    | 1     | Oversee the project timeline, resource allocation, and stakeholder communication. |\n| **UX/UI Designer** | Junior    | 1     | Design the user interface and experience for both mobile and web platforms. |\n| **QA Engineer**   | Junior    | 1     | Develop test cases, execute tests, and identify and report bugs.    |\n| **Total**         |           |       |                                                                   |\n\n## Engineering Timeline\n\n| Phase                 | Duration | Key Deliverables                                                                 |\n|-----------------------|----------|----------------------------------------------------------------------------------|\n| **Setup & Scaffolding** | 2 weeks  | Set up development environment, configure CI/CD pipeline, and deploy initial infrastructure. |\n| **Core MVP**            | 4 weeks  | Develop core features including gamified lessons, spaced repetition system, leaderboards, and AI-generated conversation practice. |\n| **Testing & QA**        | 2 weeks  | Conduct thorough testing, fix bugs, and ensure all features work as intended. |\n| **Launch Prep**         | 2 weeks  | Prepare for launch, finalize documentation, and plan for go-to-market strategy. |\n| **Total**               | 12 weeks |                                                                                   |\n\n## Total MVP Investment\n\n**Infra Cost × Timeline Months + Engineering Cost Estimate**\n\n- **Infra Cost:** $600/month × 12 months = $7,200\n- **Engineering Cost Estimate:** Assuming an average engineer salary of $1,500 per month, the total engineering cost is $1,500/month × 8 engineers × 12 months = $180,000\n\n**Total MVP Investment:** $7,200 + $180,000 = **$187,200**\n\n**Assumptions:**\n- Average engineer salary: $1,500 per month\n- Development environment setup and configuration: $1,000 one-time cost\n- Marketing and go-to-market strategy: $20,000 one-time cost\n\n## Top Cost Drivers & Risks\n\n- **High Demand for Compute Resources:** EC2 instances may require scaling beyond the initial estimate, leading to additional costs.\n  - **Mitigation:** Monitor usage closely and implement auto-scaling groups to handle varying loads.\n\n- **Complex Queries and Large Dataset:** RDS PostgreSQL may incur higher costs due to complex queries and large datasets.\n  - **Mitigation:** Optimize database schema and queries, consider read replicas for offloading read-heavy operations.\n\n- **Full-Text Search Capabilities:** Elasticsearch may require additional resources and maintenance.\n  - **Mitigation:** Evaluate alternative search solutions or optimize Elasticsearch configurations for better performance.\n\n- **Third-Party API Fees:** Costs related to third-party APIs may vary depending on usage.\n  - **Mitigation:** Monitor API usage and adjust pricing plans accordingly.\n\n- **Compliance and Security Measures:** Compliance requirements and security measures may add to the overall cost.\n  - **Mitigation:** Prioritize essential compliance measures and seek cost-effective solutions.", "roadmap": "# Implementation Roadmap — LanguageMaster\n\n## MVP Scope Decision\n\n**IN scope for MVP:**\n1. Basic gamified lessons with spaced repetition.\n   - Motivation: Core feature to engage learners and provide immediate feedback.\n2. Leaderboards and real-time chatbot for conversation practice.\n   - Motivation: Essential for social engagement and motivation.\n3. Multi-language support for core features.\n   - Motivation: Broadens the user base and meets international demand.\n4. Freemium model with basic ad-supported version.\n   - Motivation: Revenue stream to sustain the platform.\n\n**OUT of scope for MVP:**\n1. Custom courses and community forums.\n   - Motivation: These features can be added in subsequent phases after establishing a strong user base.\n2. Progress analytics and offline mode.\n   - Motivation: Advanced features that can be introduced once the core functionalities are stable.\n\n## Sprint Breakdown (MVP)\n\n### Sprint 1: Setup & Scaffolding (Weeks 1-2)\n- **Sprint Goal:** Set up development environment, configure CI/CD pipeline, and deploy initial infrastructure.\n- **Backend Deliverables:**\n  - Set up Node.js server with Express framework.\n  - Configure PostgreSQL database.\n  - Implement basic API endpoints for user registration and profile management.\n- **Frontend Deliverables:**\n  - Set up React Native project.\n  - Create basic UI components for home screen and login screen.\n- **DevOps/Infra Deliverables:**\n  - Set up GitHub repository and branching strategy.\n  - Configure GitHub Actions for continuous integration and deployment.\n  - Deploy initial infrastructure on AWS.\n- **Definition of Done:** All core services are running, basic API endpoints are accessible, and initial UI components are functional.\n\n### Sprint 2: Core MVP (Weeks 3-6)\n- **Sprint Goal:** Develop core features including gamified lessons, spaced repetition system, leaderboards, and AI-generated conversation practice.\n- **Backend Deliverables:**\n  - Implement spaced repetition algorithm.\n  - Create API endpoints for creating and fetching lessons.\n  - Integrate real-time chatbot using Dialogflow.\n- **Frontend Deliverables:**\n  - Develop UI components for lesson screens and spaced repetition quizzes.\n  - Implement real-time chat functionality.\n- **DevOps/Infra Deliverables:**\n  - Add Redis for caching.\n  - Configure Elasticsearch for full-text search.\n- **Definition of Done:** Gamified lessons, spaced repetition system, leaderboards, and AI-generated conversation practice are fully functional and integrated.\n\n### Sprint 3: Testing & QA (Weeks 7-8)\n- **Sprint Goal:** Conduct thorough testing, fix bugs, and ensure all features work as intended.\n- **Backend Deliverables:**\n  - Write unit tests for all API endpoints.\n  - Perform integration testing.\n- **Frontend Deliverables:**\n  - Write unit tests for UI components.\n  - Perform end-to-end testing.\n- **DevOps/Infra Deliverables:**\n  - Set up monitoring and logging.\n  - Configure alerting for critical issues.\n- **Definition of Done:** All features pass all tests, bugs are fixed, and the platform is ready for beta testing.\n\n### Sprint 4: Launch Prep (Weeks 9-10)\n- **Sprint Goal:** Prepare for launch, finalize documentation, and plan for go-to-market strategy.\n- **Backend Deliverables:**\n  - Finalize API endpoints and integrate with third-party services (Stripe, SendGrid, etc.).\n- **Frontend Deliverables:**\n  - Finalize UI design and polish.\n  - Implement offline mode functionality.\n- **DevOps/Infra Deliverables:**\n  - Set up DNS and SSL certificate.\n  - Prepare for production deployment.\n- **Definition of Done:** Platform is ready for launch, documentation is complete, and marketing strategy is finalized.\n\n## Team Responsibilities\n\n| Sprint | Backend | Frontend | DevOps | QA |\n|--------|---------|----------|--------|----|\n| Week 1 | Mid     | Junior   | Junior | Junior |\n| Week 2 | Mid     | Junior   | Junior | Junior |\n| Week 3 | Mid     | Junior   | Junior | Junior |\n| Week 4 | Mid     | Junior   | Junior | Junior |\n| Week 5 | Mid     | Junior   | Junior | Junior |\n| Week 6 | Mid     | Junior   | Junior | Junior |\n| Week 7 | Mid     | Junior   | Junior | Junior |\n| Week 8 | Mid     | Junior   | Junior | Junior |\n| Week 9 | Mid     | Junior   | Junior | Junior |\n| Week 10 | Mid     | Junior   | Junior | Junior |\n\n## Technical Risks & Mitigations\n\n| Risk | Likelihood | Impact | Mitigation |\n|------|------------|--------|------------|\n| High Demand for Compute Resources | High | Medium | Implement auto-scaling groups to handle varying loads. |\n| Complex Queries and Large Dataset | Medium | High | Optimize database schema and queries, consider read replicas for offloading read-heavy operations. |\n| Full-Text Search Capabilities | Medium | High | Evaluate alternative search solutions or optimize Elasticsearch configurations for better performance. |\n| Third-Party API Fees | Low | Medium | Monitor API usage and adjust pricing plans accordingly. |\n| Compliance and Security Measures | Medium | High | Prioritize essential compliance measures and seek cost-effective solutions. |\n\n## Post-MVP Phases\n\n### Phase 2 — Enhancements\n1. Custom Courses: Allow instructors to create tailored courses with specific learning objectives.\n   - Business Value: Increases user engagement and satisfaction.\n2. Community Forums: Spaces for learners to discuss topics, share resources, and connect.\n   - Business Value: Foster a sense of community and peer support.\n\n### Phase 3 — Advanced Features\n1. Progress Analytics: Detailed insights into learner performance and areas for improvement.\n   - Business Value: Helps users identify strengths and weaknesses, enabling personalized learning.\n2. Offline Mode: Full functionality without internet connection, including lesson playback and practice exercises.\n   - Business Value: Improves accessibility and user experience, especially for users in remote areas.\n\n## Success Metrics\n\n1. Number of Active Users: Measure the number of unique users accessing the platform daily.\n2. User Retention Rate: Calculate the percentage of users who continue using the platform over a specified period.\n3. Conversion Rate: Track the percentage of free users converting to paid subscribers.\n4. Average Session Length: Measure the duration of user sessions to gauge user engagement.\n5. Customer Satisfaction Score: Collect feedback from users to assess overall satisfaction with the platform.", "diagrams": "```mermaid\n%% SYSTEM CONTEXT\ngraph TD\n    USER[Learner] -->|uses| APP[Mobile/Web App]\n    USER -->|registers| API[Backend API]\n    USER -->|logs in| API\n    USER -->|creates course| API\n    USER -->|enrolls in course| API\n    USER -->|practices conversation| CHATBOT[AI Chatbot]\n    USER -->|tracks progress| LEADERBOARDS[Leaderboard System]\n\n    ADMIN[Platform Admin] -->|manages users| API\n    ADMIN -->|moderates content| API\n\n    INSTRUCTOR[Instructor] -->|creates lessons| API\n    INSTRUCTOR -->|uploads materials| API\n\n    APP -->|fetches data| API\n    API -->|interacts with| DATABASE[PostgreSQL]\n    API -->|caches data| REDIS[Redis Cache]\n    API -->|integrates with| CHATBOT\n    API -->|provides analytics| ANALYTICS[System]\n    \n    CHATBOT -->|processes input| NLP[Dialogflow]\n    CHATBOT -->|generates response| API\n    \n    DATABASE -->|stores user data| USER_DATA[Users Table]\n    DATABASE -->|stores course data| COURSE_DATA[Courses Table]\n    DATABASE -->|stores lesson data| LESSON_DATA[Lessons Table]\n    DATABASE -->|stores leaderboard data| LEADERBOARD_DATA[Leaderboard Entries Table]\n    DATABASE -->|stores chat data| CHAT_DATA[Chat Messages Table]\n    \n    REDIS -->|caches user sessions| SESSION_CACHE[Session Data]\n    REDIS -->|caches leaderboard scores| LEADERBOARD_CACHE[Leaderboard Scores]\n    REDIS -->|caches chat messages| MESSAGE_CACHE[Chat Messages]\n    \n    NLP -->|analyzes text| CHATBOT\n    \n    ANALYTICS -->|collects metrics| METRICS[Metric Data]\n    ANALYTICS -->|generates reports| REPORTS[Reports]\n    \n    APP -->|displays data| USER\n    CHATBOT -->|displays response| USER\n    LEADERBOARDS -->|displays rankings| USER\n    REPORTS -->|displays analytics| ADMIN\n    METRICS -->|monitors performance| MONITORING[Monitoring System]\n    \n    MONITORING -->|alerts on issues| ALERTS[Alert System]\n    MONITORING -->|tracks availability| UPTIME[Uptime Dashboard]\n    \n    DATABASE -->|backs up data| BACKUP[Backup System]\n    DATABASE -->|replicates data| REPLICATION[Replication System]\n    \n    API -->|handles payments| PAYMENTS[Stripe]\n    API -->|sends emails| EMAIL[SendGrid]\n    API -->|sends SMS| SMS[Twilio]\n    API -->|accesses maps| MAPS[Google Maps API]\n    \n    CHATBOT -->|integrates with| AI[AI Services]\n    API -->|integrates with| AI\n```\n\n```mermaid\n%% COMPONENT ARCHITECTURE\ngraph LR\n    FE[Mobile/Web App] -->|API Calls| BE[Backend API]\n    FE -->|Data Storage| DB[PostgreSQL]\n    FE -->|Caching| CACHE[Redis Cache]\n    FE -->|Real-time Chat| CHATBOT[AI Chatbot]\n    FE -->|Analytics| ANALYTICS[System]\n    \n    BE -->|Handles Requests| ROUTER[Router]\n    BE -->|Authenticates Users| AUTH[AUTH Middleware]\n    BE -->|Processes Data| SERVICE[Service Layer]\n    BE -->|Interacts with| DB\n    BE -->|Interacts with| CACHE\n    BE -->|Integrates with| CHATBOT\n    BE -->|Provides Analytics| ANALYTICS\n    \n    CHATBOT -->|Processes Input| NLP[Dialogflow]\n    CHATBOT -->|Generates Response| RESPONSE[Response Generator]\n    \n    DB -->|Stores User Data| USER_DATA[Users Table]\n    DB -->|Stores Course Data| COURSE_DATA[Courses Table]\n    DB -->|Stores Lesson Data| LESSON_DATA[Lessons Table]\n    DB -->|Stores Leaderboard Data| LEADERBOARD_DATA[Leaderboard Entries Table]\n    DB -->|Stores Chat Data| CHAT_DATA[Chat Messages Table]\n    \n    CACHE -->|Caches User Sessions| SESSION_CACHE[Session Data]\n    CACHE -->|Caches Leaderboard Scores| LEADERBOARD_CACHE[Leaderboard Scores]\n    CACHE -->|Caches Chat Messages| MESSAGE_CACHE[Chat Messages]\n    \n    NLP -->|Analyzes Text| CHATBOT\n    \n    ANALYTICS -->|Collects Metrics| METRICS[Metric Data]\n    ANALYTICS -->|Generates Reports| REPORTS[Reports]\n    \n    BE -->|Handles Payments| PAYMENTS[Stripe]\n    BE -->|Sends Emails| EMAIL[SendGrid]\n    BE -->|Sends SMS| SMS[Twilio]\n    BE -->|Accesses Maps| MAPS[Google Maps API]\n    \n    CHATBOT -->|Integrates with| AI[AI Services]\n    BE -->|Integrates with| AI\n```\n\n```mermaid\n%% API SEQUENCE\nsequenceDiagram\n    participant USER as Learner\n    participant FE as Mobile/Web App\n    participant BE as Backend API\n    participant CHATBOT as AI Chatbot\n    participant DB as PostgreSQL\n    participant CACHE as Redis Cache\n\n    USER->>FE: Open App\n    FE->>BE: Fetch User Profile\n    BE->>DB: Query User Data\n    DB-->>BE: Return User Data\n    BE-->>FE: Return User Profile\n    FE-->>USER: Display Profile\n\n    USER->>FE: Start Lesson\n    FE->>BE: Get Lesson Details\n    BE->>DB: Query Lesson Data\n    DB-->>BE: Return Lesson Data\n    BE-->>FE: Return Lesson Details\n    FE-->>USER: Display Lesson\n\n    USER->>FE: Answer Question\n    FE->>BE: Submit Answer\n    BE->>CACHE: Check Cache\n    CACHE-->>BE: Return Cache Data\n    BE-->>FE: Return Cache Data\n    FE-->>USER: Display Feedback\n\n    USER->>CHATBOT: Ask Question\n    FE->>CHATBOT: Forward Question\n    CHATBOT->>NLP: Analyze Question\n    NLP-->>CHATBOT: Return Analysis\n    CHATBOT->>RESPONSE: Generate Response\n    RESPONSE-->>CHATBOT: Return Response\n    CHATBOT-->>FE: Return Response\n    FE-->>USER: Display Response\n```\n\n```mermaid\n%% ENTITY RELATIONSHIP\nerDiagram\n    USER ||--o{ COURSE : enrolls_in\n    USER ||--o{ LESSON : creates_lessons\n    USER ||--o{ SPACED_REPETITION_ITEM : learns\n    USER ||--o{ LEADERBOARD_ENTRY : tracks_progress\n    USER ||--o{ CHAT_MESSAGE : sends_messages\n    USER ||--o{ PAYMENT : makes_payments\n\n    COURSE ||--o{ LESSON : contains\n    COURSE ||--o{ PAYMENT : generates\n\n    LESSON ||--o{ SPACED_REPETITION_ITEM : includes\n\n    LANGUAGE ||--o{ COURSE : uses\n\n    INSTRUCTOR ||--o{ COURSE : teaches\n\n    PAYMENT ||--o{ USER : made_by\n\n    USER_DATA ||--o{ USER : represents\n    COURSE_DATA ||--o{ COURSE : represents\n    LESSON_DATA ||--o{ LESSON : represents\n    SPACED_REPETITION_ITEM_DATA ||--o{ SPACED_REPETITION_ITEM : represents\n    LEADERBOARD_DATA ||--o{ LEADERBOARD_ENTRY : represents\n    CHAT_DATA ||--o{ CHAT_MESSAGE : represents\n    SESSION_CACHE ||--o{ USER_SESSION : represents\n    LEADERBOARD_CACHE ||--o{ LEADERBOARD_SCORE : represents\n    MESSAGE_CACHE ||--o{ CHAT_MESSAGE : represents\n```\n\n```mermaid\n%% DEPLOYMENT\ngraph TD\n    CI[GitHub Actions] -->|Runs Linters| CODE[Codebase]\n    CI -->|Runs Tests| TESTS[Test Suite]\n    CI -->|Builds Artifacts| ARTIFACTS[Artifacts]\n    CI -->|Deploys to| STAGING[Staging Environment]\n    CI -->|Monitors Performance| MONITORING[Monitoring System]\n\n    STAGING -->|Manual Review| APPROVAL[Approval]\n    APPROVAL -->|Promotes to| PRODUCTION[Production Environment]\n\n    PRODUCTION -->|Monitors Performance| MONITORING\n    PRODUCTION -->|Handles Traffic| LOAD_BALANCER[Load Balancer]\n    PRODUCTION -->|Manages Containers| CONTAINERS[Docker Containers]\n    PRODUCTION -->|Uses Cloud Services| CLOUD_SERVICES[AWS]\n\n    LOAD_BALANCER -->|Routes Requests| FE[Mobile/Web App]\n    FE -->|API Calls| BE[Backend API]\n    BE -->|Interacts with| DB[PostgreSQL]\n    BE -->|Caches Data| CACHE[Redis Cache]\n    BE -->|Integrates with| CHATBOT[AI Chatbot]\n    BE -->|Provides Analytics| ANALYTICS[System]\n    \n    CHATBOT -->|Processes Input| NLP[Dialogflow]\n    CHATBOT -->|Generates Response| RESPONSE[Response Generator]\n    \n    DB -->|Stores User Data| USER_DATA[Users Table]\n    DB -->|Stores Course Data| COURSE_DATA[Courses Table]\n    DB -->|Stores Lesson Data| LESSON_DATA[Lessons Table]\n    DB -->|Stores Leaderboard Data| LEADERBOARD_DATA[Leaderboard Entries Table]\n    DB -->|Stores Chat Data| CHAT_DATA[Chat Messages Table]\n    \n    CACHE -->|Caches User Sessions| SESSION_CACHE[Session Data]\n    CACHE -->|Caches Leaderboard Scores| LEADERBOARD_CACHE[Leaderboard Scores]\n    CACHE -->|Caches Chat Messages| MESSAGE_CACHE[Chat Messages]\n    \n    NLP -->|Analyzes Text| CHATBOT\n    \n    ANALYTICS -->|Collects Metrics| METRICS[Metric Data]\n    ANALYTICS -->|Generates Reports| REPORTS[Reports]\n    \n    BE -->|Handles Payments| PAYMENTS[Stripe]\n    BE -->|Sends Emails| EMAIL[SendGrid]\n    BE -->|Sends SMS| SMS[Twilio]\n    BE -->|Accesses Maps| MAPS[Google Maps API]\n    \n    CHATBOT -->|Integrates with| AI[AI Services]\n    BE -->|Integrates with| AI\n    \n    MONITORING -->|Alerts on Issues| ALERTS[Alert System]\n    MONITORING -->|Tracks Availability| UPTIME[Uptime Dashboard]\n    \n    DATABASE -->|Backs Up Data| BACKUP[Backup System]\n    DATABASE -->|Replicates Data| REPLICATION[Replication System]\n```"};
+
+        marked.setOptions({ breaks: true, gfm: true });
+
+        ["requirements", "backend", "frontend", "system", "data_model", "cost_estimate", "roadmap"].forEach(
+          (key) => {
+            const el = document.getElementById("content-" + key);
+            if (el && CONTENT[key]) {
+              el.innerHTML = marked.parse(CONTENT[key]);
+            } else if (el) {
+              el.innerHTML =
+                '<p style="color:var(--text-dim);font-style:italic">No content generated for this section.</p>';
+            }
+          },
+        );
+
+        // Mermaid diagrams
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: "dark",
+          themeVariables: {
+            background: "#0d1117",
+            primaryColor: "#1e2d4a",
+            primaryTextColor: "#e2e8f0",
+            primaryBorderColor: "#2a3550",
+            lineColor: "#475569",
+            secondaryColor: "#161b27",
+            tertiaryColor: "#1a2035",
+            edgeLabelBackground: "#161b27",
+            clusterBkg: "#1a2035",
+            titleColor: "#f1f5f9",
+          },
+          flowchart: { curve: "basis", htmlLabels: true },
+          sequence: { useMaxWidth: true },
+          er: { useMaxWidth: true },
+        });
+
+        const DIAGRAM_NAMES = {
+          "SYSTEM CONTEXT": { label: "System Context Diagram", icon: "🌍" },
+          COMPONENT: { label: "Component Architecture", icon: "🧩" },
+          "API SEQUENCE": { label: "API Sequence Diagram", icon: "🔄" },
+          ENTITY: { label: "Entity Relationship Diagram", icon: "🗃️" },
+          DEPLOYMENT: { label: "Deployment Diagram", icon: "🚀" },
+        };
+
+        function getDiagramMeta(comment) {
+          const upper = comment.toUpperCase();
+          for (const [key, val] of Object.entries(DIAGRAM_NAMES)) {
+            if (upper.includes(key)) return val;
+          }
+          return { label: comment.trim(), icon: "📊" };
+        }
+
+        function sanitizeMermaid(code) {
+          return (
+            code
+              .replace(/\r/g, "")
+
+              // Fix: -->|label|>
+              .replace(/(-->|==>|-.->)\s*\|\s*([^|\n]+?)\s*\|\s*>/g, "$1|$2|")
+
+              // Fix accidental extra >
+              .replace(/\|\s*>\s*([A-Za-z][A-Za-z0-9_\[\]() ]*)/g, "| $1")
+
+              // graph TD;
+              .replace(/(graph\s+(TD|LR|RL|TB));/g, "graph $2")
+
+              // Remove duplicate spaces at line ends
+              .replace(/[ \t]+$/gm, "")
+
+              // Remove broken reverse ER relationship
+              .replace(/PAYMENT\s+\|\|--\|\{\s+BOOKING\s+:.*/g, "")
+              .replace(/\[([^\]]*?)\((.*?)\)([^\]]*?)\]/g, '["$1-$2$3"]')
+              .replace(/\[([^\]]+)\]/g, (_, text) => `["${text.trim()}"]`)
+
+              .trim()
+          );
+        }
+
+        async function renderDiagrams() {
+          const raw = CONTENT["diagrams"] || "";
+
+          const container = document.getElementById("diagrams-container");
+
+          container.innerHTML = "";
+
+          if (!raw.trim()) {
+            container.innerHTML =
+              '<p style="color:var(--text-dim)">No diagrams generated.</p>';
+            return;
+          }
+
+          // More reliable than regex
+          const blocks = raw
+            .split("```mermaid")
+            .slice(1)
+            .map((block) => block.split("```")[0].trim())
+            .filter(Boolean);
+
+          if (!blocks.length) {
+            container.innerHTML =
+              '<p style="color:var(--text-dim)">No mermaid blocks found.</p>';
+            return;
+          }
+
+          for (const [idx, block] of blocks.entries()) {
+            let code = sanitizeMermaid(block);
+
+            console.log("RAW DIAGRAM:\n", block);
+
+            console.log("SANITIZED:\n", code);
+
+            const commentMatch = code.match(/^\s*%%\s*(.+)$/m);
+
+            const meta = commentMatch
+              ? getDiagramMeta(commentMatch[1])
+              : {
+                  label: `Diagram ${idx + 1}`,
+                  icon: "📊",
+                };
+
+            const card = document.createElement("div");
+
+            card.className = "diagram-card";
+
+            card.innerHTML = `
+        <div class="diagram-card-header">
+          <div class="dot"></div>
+          ${meta.icon}&nbsp;
+          ${meta.label}
+        </div>
+
+        <div
+          class="diagram-card-body"
+          id="diagram-body-${idx}"
+        >
+          <div
+            style="
+              color:var(--text-dim);
+              font-size:0.8rem
+            "
+          >
+            Rendering...
+          </div>
+        </div>
+      `;
+
+            container.appendChild(card);
+
+            try {
+              if (
+                !code.includes("graph") &&
+                !code.includes("sequenceDiagram") &&
+                !code.includes("erDiagram")
+              ) {
+                throw new Error("Diagram type missing");
+              }
+
+              const renderId = `mermaid-${idx}-${Date.now()}`;
+
+              const { svg } = await mermaid.render(renderId, code);
+
+              document.getElementById(`diagram-body-${idx}`).innerHTML = svg;
+            } catch (e) {
+              document.getElementById(`diagram-body-${idx}`).innerHTML = `
+          <div class="diagram-error">
+
+            ⚠ Render error:
+            ${e.message}
+
+            <br><br>
+
+            <pre
+              style="
+                font-size:0.72rem;
+                white-space:pre-wrap;
+                color:#94a3b8;
+              "
+            >${code}</pre>
+
+          </div>
+        `;
+
+              console.error("MERMAID ERROR", e, code);
+            }
+          }
+        }
+
+        renderDiagrams();
+    </script>
+  </body>
+</html>

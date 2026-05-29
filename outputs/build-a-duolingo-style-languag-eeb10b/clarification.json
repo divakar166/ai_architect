@@ -1,0 +1,72 @@
+{
+  "questions": [
+    {
+      "id": "scale",
+      "label": "Expected scale",
+      "question": "How many users do you expect at launch and in year 1?",
+      "hint": "This determines whether we need horizontal scaling, caching layers, and CDN from day one.",
+      "options": [
+        "< 100 (personal/internal)",
+        "100\u201310k (startup)",
+        "10k\u20131M (growth)",
+        "1M+ (hyperscale)"
+      ],
+      "allow_custom": true
+    },
+    {
+      "id": "target_platforms",
+      "label": "Target platforms",
+      "question": "Which platforms will the platform be available on?",
+      "hint": "This affects the technology stack, development timeline, and marketing strategy.",
+      "options": [
+        "Mobile only",
+        "Web only",
+        "Both mobile and web"
+      ],
+      "allow_custom": false
+    },
+    {
+      "id": "business_model",
+      "label": "Business model",
+      "question": "What is the primary revenue stream?",
+      "hint": "This influences the data model, pricing strategy, and go-to-market approach.",
+      "options": [
+        "Freemium with ads",
+        "Subscription-based",
+        "Free with premium features"
+      ],
+      "allow_custom": false
+    },
+    {
+      "id": "ai_conversation_practice",
+      "label": "AI conversation practice",
+      "question": "How will AI-generated conversation practice work?",
+      "hint": "This impacts the architecture's complexity, scalability, and user experience.",
+      "options": [
+        "Real-time chatbot",
+        "Pre-recorded audio responses",
+        "Interactive story mode"
+      ],
+      "allow_custom": false
+    },
+    {
+      "id": "global_launch",
+      "label": "Global launch",
+      "question": "Will the platform support multiple languages and regions?",
+      "hint": "This requires localization efforts, internationalization, and compliance considerations.",
+      "options": [
+        "Yes, all major markets",
+        "Yes, select key markets",
+        "No, focus on a single region"
+      ],
+      "allow_custom": false
+    }
+  ],
+  "answers": {
+    "scale": "100\u201310k (startup)",
+    "target_platforms": "Both mobile and web",
+    "business_model": "Freemium with ads",
+    "ai_conversation_practice": "Real-time chatbot",
+    "global_launch": "Yes, all major markets"
+  }
+}

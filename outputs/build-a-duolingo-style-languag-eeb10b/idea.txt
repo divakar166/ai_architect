@@ -1,0 +1,1 @@
+Build a Duolingo-style language learning platform — gamified lessons, spaced repetition, leaderboards, AI-generated conversation practice, mobile + web, global launch targeting 100k users in year 1, VC-backed with a team of 8.
